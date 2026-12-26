@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Productivity Buddy</title>
+<style>
+  :root {
+    --bg: #e8ece3; --surface: #f6f8f2; --ink: #1c2620; --muted: #5d6b61; --line: #c9d1c3;
+    --accent: #2f6b4f; --accent-ink: #ffffff; --danger: #a23b2e;
+    --glow1: #c4e3d1; --glow2: #efdfc0;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151b17; --surface: #1e2620; --ink: #e6ece4; --muted: #94a398; --line: #324036;
+      --accent: #6fbf98; --accent-ink: #10201a; --danger: #e58a7c;
+      --glow1: #1c3b2d; --glow2: #3b2f19;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: var(--ink); min-height: 100vh;
+    background: radial-gradient(900px 520px at 12% -8%, var(--glow1), transparent 65%),
+                radial-gradient(760px 520px at 105% 4%, var(--glow2), transparent 60%), var(--bg);
+    background-attachment: fixed;
+    font: 16px/1.5 "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    display: flex; justify-content: center; padding: 28px 16px;
+  }
+  main { width: 100%; max-width: 580px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 1.15rem; margin: 28px 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--accent); }
+  #status { color: var(--muted); flex: 1; min-width: 120px; }
+
+  button { font: inherit; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 9px 14px; border-radius: 8px; cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .timer { text-align: center; }
+  .clock { font-size: 4rem; line-height: 1.1; font-weight: 700; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+  .phase { color: var(--muted); margin: 2px 0 8px; min-height: 1.5em; }
+  .progress { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 4px 0 8px; }
+  #bar { height: 100%; width: 0; background: var(--accent); transition: width 0.6s linear; }
+  .cycle { color: var(--muted); font-size: 0.9rem; margin-bottom: 14px; }
+  .tbtns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+  details { margin-top: 14px; text-align: left; }
+  summary { cursor: pointer; color: var(--muted); }
+  .cfields { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-top: 10px; }
+  .cfields label { display: flex; flex-direction: column; font-size: 0.85rem; color: var(--muted); gap: 2px; }
+  input[type="number"] { width: 5.5em; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .hint { color: var(--muted); font-size: 0.85rem; margin: 8px 0 0; }
+
+  .m-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  #today { font-weight: 700; }
+  .chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 100px; margin-top: 12px; }
+  .day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 0.75rem; color: var(--muted); gap: 2px; }
+  .col { width: 100%; max-width: 30px; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px; }
+
+  form { display: flex; gap: 8px; margin-bottom: 8px; }
+  input[type="text"] { flex: 1; font: inherit; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); min-width: 0; }
+  #note { min-height: 1.5em; margin: 0 0 12px; font-size: 0.9rem; color: var(--muted); }
+  #note.err { color: var(--danger); }
+
+  .table-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.08); }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 0.85rem; color: var(--muted); font-weight: 700; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .c-n { width: 2.4em; color: var(--muted); }
+  .c-a { width: 1%; white-space: nowrap; text-align: right; }
+  td.t { overflow-wrap: anywhere; }
+  td.empty { color: var(--muted); padding: 20px 14px; }
+  tr.cur td.t { font-weight: 700; }
+  td button { padding: 6px 12px; }
+  td button.del { color: var(--danger); }
+  td button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+  .sr { position: absolute; left: -9999px; }
+  .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: 0.9rem; gap: 10px; }
+
+  .warn { background: var(--surface); border: 1px solid var(--danger); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; display: none; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+  .eye-card { display: flex; flex-direction: column; gap: 8px; padding: 8px; text-align: left; border-radius: 10px; }
+  .eye-card canvas { width: 100%; height: auto; aspect-ratio: 2 / 1; image-rendering: pixelated; border-radius: 4px; background: #04070a; display: block; }
+  .eye-card[aria-pressed="true"] { border-color: var(--accent); outline: 2px solid var(--accent); }
+  .eye-card span { font-weight: 700; padding: 0 2px; }
+  .chk { display: flex; align-items: center; gap: 8px; margin-top: 14px; color: var(--muted); font-size: 0.95rem; }
+
+/* ---------- Refreshed dashboard UI ---------- */
+:root {
+  --bg:#0b1220; --surface:#121d30; --ink:#edf3ff; --muted:#9aabc4;
+  --line:#263650; --accent:#7c9cff; --accent-ink:#081326; --danger:#ff8291;
+  --glow1:#1b3157; --glow2:#28365a; color-scheme:dark;
+}
+body {
+  padding: clamp(18px,4vw,48px) 18px;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  background:
+    radial-gradient(900px 500px at 5% -15%,rgba(77,119,220,.24),transparent 65%),
+    radial-gradient(700px 480px at 100% 0%,rgba(130,93,220,.17),transparent 65%),
+    var(--bg);
+}
+main { max-width: 980px; }
+h1 { font-size: clamp(1.8rem,4vw,2.5rem); letter-spacing:-.055em; font-weight:800; }
+h1:before { content:"✦"; color:var(--accent); font-size:.72em; margin-right:12px; }
+.sub { color:var(--muted); margin-bottom:24px; }
+h2 { margin:30px 0 12px; font-size:1.15rem; letter-spacing:-.02em; }
+.card,.table-wrap {
+  background:linear-gradient(145deg,rgba(23,37,59,.97),rgba(16,27,44,.97));
+  border:1px solid var(--line); border-radius:20px;
+  box-shadow:0 18px 50px rgba(0,0,0,.22);
+}
+.card { padding:24px; margin-bottom:18px; }
+.bar { padding:12px 15px; border:1px solid var(--line); border-radius:14px;
+  background:rgba(18,29,48,.78); margin-bottom:18px; }
+.dot { width:9px;height:9px; box-shadow:0 0 0 4px rgba(154,171,196,.12); }
+.dot.on { background:#52d6a0; box-shadow:0 0 0 4px rgba(82,214,160,.14); }
+#status { font-size:.9rem; }
+button {
+  border:1px solid #344764; background:#1a2a43; color:var(--ink);
+  padding:10px 15px; border-radius:11px; font-weight:600;
+  transition:transform .16s ease,border-color .16s ease,background .16s ease;
+}
+button:hover:not(:disabled) { transform:translateY(-1px); border-color:var(--accent); }
+button.primary { background:linear-gradient(135deg,#91aaff,#718df0); color:#081326;
+  border-color:transparent; box-shadow:0 7px 20px rgba(112,142,240,.18); }
+button:disabled { opacity:.38; }
+.timer { position:relative; overflow:hidden; padding:clamp(24px,5vw,42px); }
+.timer:before { content:""; position:absolute; width:280px;height:280px;right:-100px;top:-150px;
+  border-radius:50%;background:rgba(124,156,255,.09);pointer-events:none; }
+.clock { font-size:clamp(4rem,10vw,6.5rem); letter-spacing:-.065em; font-weight:800;
+  line-height:1.05; text-shadow:0 8px 36px rgba(124,156,255,.12); }
+.phase { color:#b6c6e2; font-weight:600; margin:12px 0 18px; }
+.progress { height:9px; background:#263650; margin:18px auto 12px; max-width:680px; }
+#bar { background:linear-gradient(90deg,#7c9cff,#a58bff); border-radius:99px; }
+.cycle { font-size:.84rem; margin-bottom:20px; }
+.tbtns { gap:10px; }
+.tbtns button { min-width:112px; }
+details { max-width:680px; margin:22px auto 0; padding-top:15px; border-top:1px solid var(--line); }
+summary { font-weight:600; }
+.cfields { justify-content:center; }
+input[type="number"],input[type="text"] {
+  background:#0d1728; color:var(--ink); border:1px solid #344764; border-radius:11px;
+}
+input[type="number"] { margin-top:4px; }
+.m-top { align-items:center; }
+#today { color:#aebfff; background:rgba(124,156,255,.12); padding:6px 11px; border-radius:99px; font-size:.88rem; }
+.chart { height:112px; gap:10px; }
+.col { max-width:38px; border-radius:7px 7px 3px 3px; background:linear-gradient(180deg,#a4b7ff,#718df0); }
+form { gap:10px; }
+input[type="text"] { padding:12px 14px; }
+.table-wrap { overflow-x:auto; }
+th { background:rgba(8,17,31,.35); text-transform:uppercase; letter-spacing:.08em; font-size:.72rem; }
+td,th { padding:13px 16px; }
+tbody tr { transition:background .15s ease; }
+tbody tr:hover { background:rgba(124,156,255,.06); }
+tr.cur td.t { color:#b8c8ff; }
+td button[aria-pressed="true"] { background:rgba(124,156,255,.18); color:#c5d1ff; border-color:#718df0; }
+.foot { flex-wrap:wrap; }
+#count { font-weight:700; color:#c4d0e5; }
+.grid { grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:12px; }
+.eye-card { background:#17263d; border-color:#344764; }
+.eye-card canvas { border:1px solid #263650; }
+.eye-card[aria-pressed="true"] { outline:2px solid #829dff; border-color:#829dff; }
+.chk { color:var(--muted); }
+.warn { background:#38232b; }
+@media (min-width:760px) {
+  main { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(270px,.85fr); column-gap:20px; align-items:start; }
+  main > h1, main > .sub, main > .warn, main > .bar, main > .timer { grid-column:1/-1; }
+  main > section[aria-label="Sessions"] { grid-column:2; grid-row:6; margin-top:30px; }
+  main > h2:nth-of-type(1), main > form, main > #note, main > .table-wrap, main > .foot { grid-column:1; }
+  main > h2:nth-of-type(2), main > p.sub:nth-of-type(2), main > #eyes, main > .foot:nth-last-of-type(1), main > .chk { grid-column:2; }
+  main > h2:nth-of-type(2) { grid-row:8; }
+  main > p.sub:nth-of-type(2) { grid-row:9; }
+  main > #eyes { grid-row:10; }
+  main > .foot:nth-last-of-type(1) { grid-row:11; }
+  main > .chk { grid-row:12; }
+}
+@media (max-width:759px) {
+  body { padding:20px 13px; }
+  .card { padding:19px; border-radius:17px; }
+  .clock { font-size:4.2rem; }
+  .tbtns button { flex:1 1 42%; }
+  .foot { align-items:flex-start; }
+}
+
+
+/* ---------- Alignment pass: consistent single-column dashboard ---------- */
+body { padding: 36px 20px; }
+main {
+  width: min(100%, 860px);
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+main > * { width: 100%; min-width: 0; }
+main > h1 { margin: 0 0 5px; }
+main > .sub { margin: 0 0 22px; }
+main > .warn { margin: 0 0 16px; }
+main > .bar {
+  display: flex;
+  align-items: center;
+  min-height: 58px;
+  margin: 0 0 18px;
+}
+main > .timer { margin: 0 0 20px; width: 100%; }
+main > section[aria-label="Sessions"] {
+  width: 100%;
+  margin: 0 0 22px;
+}
+main > h2 {
+  width: 100%;
+  margin: 8px 0 12px;
+  text-align: left;
+}
+main > form { width: 100%; display: flex; align-items: stretch; margin: 0 0 8px; }
+main > form input { min-width: 0; height: 46px; }
+main > form button { min-width: 112px; }
+main > #note { width: 100%; min-height: 1.5em; }
+main > .table-wrap { width: 100%; }
+main > .foot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0 22px;
+}
+main > h2:nth-of-type(2) { margin-top: 4px; }
+main > p.sub:nth-of-type(2) { margin: 0 0 14px; max-width: 760px; }
+main > #eyes {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0 0 8px;
+}
+main > .chk { width: 100%; margin: 8px 0 0; }
+.timer .clock { margin: 2px 0 0; }
+.timer .progress { width: min(100%, 680px); }
+.timer .tbtns { width: 100%; justify-content: center; }
+.timer details { width: min(100%, 680px); margin-left: auto; margin-right: auto; }
+.timer .cfields { display: flex; justify-content: center; align-items: end; }
+.timer .cfields label { min-width: 112px; }
+#chart { width: 100%; }
+.table-wrap table { table-layout: fixed; }
+.table-wrap th.c-n, .table-wrap td:first-child { width: 58px; }
+.table-wrap th.c-a, .table-wrap td:last-child { width: 150px; }
+.table-wrap th, .table-wrap td { vertical-align: middle; }
+.table-wrap td:last-child { text-align: right; }
+.table-wrap td:last-child button { margin: 2px 0 2px 6px; }
+#current { flex: 1 1 180px; }
+#count { flex: 0 0 auto; }
+@media (max-width: 680px) {
+  body { padding: 22px 13px; }
+  main { width: 100%; }
+  main > #eyes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .card { padding: 20px; }
+  .timer .cfields { justify-content: stretch; }
+  .timer .cfields label { flex: 1 1 28%; min-width: 90px; }
+  .timer .cfields button { flex: 1 1 100%; }
+  main > .bar { gap: 9px; }
+  #status { flex: 1 1 120px; }
+  #connect { flex: 0 0 auto; }
+}
+@media (max-width: 420px) {
+  main > #eyes { grid-template-columns: 1fr 1fr; gap: 9px; }
+  .clock { font-size: 3.7rem; }
+  main > form { flex-wrap: wrap; }
+  main > form input { flex: 1 1 100%; }
+  main > form button { flex: 1 1 100%; }
+  .tbtns button { flex: 1 1 calc(50% - 10px); }
+  .table-wrap th, .table-wrap td { padding: 10px 9px; }
+  .table-wrap th.c-a, .table-wrap td:last-child { width: 125px; }
+  td button { padding: 6px 8px; }
+  main > .foot { align-items: flex-start; }
+}
+
+</style>
+</head>
+<body>
+<main>
+  <h1>Productivity Buddy</h1>
+  <p class="sub">Run your timer and tasks from here. Nothing to press on the Arduino.</p>
+
+  <div class="warn" id="warn">This browser can’t talk to USB devices. Open this file in Chrome or Edge on a computer.</div>
+
+  <div class="bar">
+    <span class="dot" id="dot"></span>
+    <span id="status">Not connected</span>
+    <button class="primary" id="connect">Connect Arduino</button>
+  </div>
+
+  <section class="card timer" aria-label="Timer">
+    <div class="clock" id="clock">--:--</div>
+    <div class="phase" id="phase">Not connected</div>
+    <div class="progress" id="prog" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bar"></div></div>
+    <div class="cycle" id="cycle">Long break after 4 sessions</div>
+    <div class="tbtns">
+      <button class="primary" id="t50" disabled>Start 50/10</button>
+      <button class="primary" id="t25" disabled>Start 25/5</button>
+      <button id="pause" disabled>Pause</button>
+      <button id="reset" disabled>Reset</button>
+    </div>
+    <details>
+      <summary>Custom timer</summary>
+      <div class="cfields">
+        <label>Focus (min)<input type="number" id="cF" min="1" max="180" value="50"></label>
+        <label>Break (min)<input type="number" id="cB" min="1" max="60" value="10"></label>
+        <label>Long break (min)<input type="number" id="cL" min="1" max="90" value="30"></label>
+        <button class="primary" id="tC" disabled>Start custom</button>
+      </div>
+      <p class="hint">You get the long break after every 4 focus sessions.</p>
+    </details>
+  </section>
+
+  <section class="card" aria-label="Sessions">
+    <div class="m-top"><strong>Focus sessions</strong><span id="today">Today: 0</span></div>
+    <div class="chart" id="chart" aria-label="Sessions in the last 7 days"></div>
+  </section>
+
+  <h2>Tasks</h2>
+  <form id="form" autocomplete="off">
+    <input type="text" id="task" maxlength="40" placeholder="New task" aria-label="New task">
+    <button class="primary" id="add">Add task</button>
+  </form>
+  <p id="note"></p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th class="c-n">#</th><th>Task</th><th class="c-a"><span class="sr">Actions</span></th></tr></thead>
+      <tbody id="list"></tbody>
+    </table>
+  </div>
+  <div class="foot">
+    <span id="count">0 tasks</span>
+    <span id="current">No current task</span>
+    <button id="clear" disabled>Clear all</button>
+  </div>
+
+  <h2>Ninja eyes</h2>
+  <p class="sub">Pick a look for Ninja Mode. The timer keeps running while the eyes show, and they step aside for breaks and the last 5 minutes.</p>
+  <div class="grid" id="eyes"></div>
+  <div class="foot">
+    <span id="ninjaState">Ninja Mode is off</span>
+    <button id="ninja" disabled>Turn on Ninja Mode</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="react" checked> Eyes react to events (session done, break over, reset)</label>
+</main>
+
+<script>
+(function () {
+  var MAX = 30;
+  var EYES = ["Classic", "Angry", "Happy", "Round", "Sleepy", "Heart"];
+  var el = function (id) { return document.getElementById(id); };
+
+  var port = null, writer = null, reader = null, buffer = "", readyTimer = null;
+  var queue = [], pumping = false;
+  var st = null, eyeStyle = 0, lastSessions = null;
+
+  if (!("serial" in navigator)) el("warn").style.display = "block";
+
+  function setNote(msg, isErr) { el("note").textContent = msg || ""; el("note").className = isErr ? "err" : ""; }
+  function store(key, val) { try { localStorage.setItem(key, val); } catch (e) { /* storage unavailable */ } }
+  function fetchStore(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+
+  // ---------- Tasks (kept in this browser only) ----------
+  function loadTasks() {
+    try {
+      var v = JSON.parse(fetchStore("pb.list") || "null");
+      if (!Array.isArray(v)) {
+        var old = JSON.parse(fetchStore("pb.tasks") || "[]");   // earlier version stored {name, priority}
+        v = Array.isArray(old) ? old.map(function (t) { return t && t.name; }) : [];
+      }
+      return v.filter(function (n) { return typeof n === "string" && n; });
+    } catch (e) { return []; }
+  }
+  var tasks = loadTasks();
+  var cur = fetchStore("pb.current") || "";
+  if (tasks.indexOf(cur) < 0) cur = "";
+  function saveTasks() { store("pb.list", JSON.stringify(tasks)); store("pb.current", cur); }
+
+  function dev(name) {   // the OLED only shows plain ASCII, up to 19 characters
+    return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "?").trim().slice(0, 19);
+  }
+
+  function setCurrent(name) {
+    cur = name;
+    saveTasks(); renderTasks();
+    send(cur ? "task " + dev(cur) : "task");
+  }
+
+  function renderTasks() {
+    var body = el("list");
+    body.textContent = "";
+    if (!tasks.length) {
+      var er = document.createElement("tr"), ed = document.createElement("td");
+      ed.colSpan = 3; ed.className = "empty";
+      ed.textContent = "No tasks yet. Type one above and press Add task.";
+      er.appendChild(ed); body.appendChild(er);
+    }
+    tasks.forEach(function (name, i) {
+      var tr = document.createElement("tr");
+      if (name === cur) tr.className = "cur";
+      var n = document.createElement("td"); n.className = "c-n"; n.textContent = i + 1;
+      var nm = document.createElement("td"); nm.className = "t"; nm.textContent = name;
+      var ac = document.createElement("td"); ac.className = "c-a";
+
+      var f = document.createElement("button");
+      f.textContent = name === cur ? "Working on it" : "Work on this";
+      f.setAttribute("aria-pressed", name === cur ? "true" : "false");
+      f.onclick = function () { setCurrent(name === cur ? "" : name); };
+
+      var b = document.createElement("button"); b.className = "del"; b.textContent = "Delete";
+      b.setAttribute("aria-label", "Delete " + name);
+      b.onclick = function () {
+        var wasCurrent = name === cur;
+        tasks.splice(i, 1);
+        if (wasCurrent) cur = "";
+        saveTasks(); renderTasks();
+        if (wasCurrent) send("task");
+      };
+
+      ac.appendChild(f); ac.appendChild(document.createTextNode(" ")); ac.appendChild(b);
+      tr.appendChild(n); tr.appendChild(nm); tr.appendChild(ac);
+      body.appendChild(tr);
+    });
+    el("count").textContent = tasks.length + (tasks.length === 1 ? " task" : " tasks");
+    el("current").textContent = cur ? "Working on: " + cur : "No current task";
+    el("clear").disabled = !tasks.length;
+  }
+
+  el("form").onsubmit = function (ev) {
+    ev.preventDefault();
+    var v = el("task").value.trim();
+    if (!v) { setNote("Type a task first.", true); return; }
+    var dup = tasks.some(function (t) { return t.toLowerCase() === v.toLowerCase(); });
+    if (dup) { setNote("That task is already in the list.", true); return; }
+    if (tasks.length >= MAX) { setNote("The list is full. Delete a task first.", true); return; }
+    tasks.push(v);
+    saveTasks(); renderTasks(); setNote("");
+    el("task").value = ""; el("task").focus();
+  };
+  el("clear").onclick = function () {
+    var had = !!cur;
+    tasks = []; cur = "";
+    saveTasks(); renderTasks();
+    if (had) send("task");
+  };
+
+  // ---------- Finished sessions per day (kept in this browser) ----------
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function dayKey(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function loadHist() { try { var h = JSON.parse(fetchStore("pb.sessions") || "{}"); return h && typeof h === "object" ? h : {}; } catch (e) { return {}; } }
+
+  function addSessions(n) {
+    var h = loadHist(), k = dayKey(new Date());
+    h[k] = (h[k] || 0) + n;
+    store("pb.sessions", JSON.stringify(h));
+    renderChart();
+  }
+
+  function renderChart() {
+    var h = loadHist(), box = el("chart"), days = [], max = 1;
+    box.textContent = "";
+    for (var i = 6; i >= 0; i--) {
+      var d = new Date(); d.setDate(d.getDate() - i);
+      var c = h[dayKey(d)] || 0;
+      days.push({ d: d, c: c });
+      if (c > max) max = c;
+    }
+    days.forEach(function (x) {
+      var wrap = document.createElement("div"); wrap.className = "day";
+      var num = document.createElement("span"); num.textContent = x.c;
+      var col = document.createElement("div"); col.className = "col";
+      col.style.height = Math.round(x.c / max * 60) + "px";
+      var lab = document.createElement("span"); lab.textContent = x.d.toLocaleDateString(undefined, { weekday: "short" });
+      wrap.appendChild(num); wrap.appendChild(col); wrap.appendChild(lab);
+      box.appendChild(wrap);
+    });
+    el("today").textContent = "Today: " + (h[dayKey(new Date())] || 0);
+  }
+
+  // ---------- Timer finished sound ----------
+  var audio = null, muteUntil = 0, lastDing = 0;
+  function unlockAudio() {      // browsers only allow sound after a click or key press
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audio) audio = new AC();
+    if (audio.state === "suspended") audio.resume();
+  }
+  document.addEventListener("click", unlockAudio);
+  document.addEventListener("keydown", unlockAudio);
+
+  function ting() {
+    if (!audio) return;
+    var t = audio.currentTime;
+    [[1568, 0.25], [3136, 0.08]].forEach(function (n) {   // bell note plus a soft overtone
+      var osc = audio.createOscillator(), gain = audio.createGain();
+      osc.type = "sine"; osc.frequency.value = n[0];
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(n[1], t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+      osc.connect(gain); gain.connect(audio.destination);
+      osc.start(t); osc.stop(t + 1.25);
+    });
+  }
+
+  function timerEnded(a, b) {   // a = previous status, b = new status
+    if (!a || !a.running || a.paused || a.secs <= 0) return false;
+    if (b.sessions > a.sessions || b.secs === 0) return true;
+    return a.secs <= 2 && (!b.running || b.phase !== a.phase || b.secs > a.secs);
+  }
+  function checkTing(a, b) {
+    var now = Date.now();
+    if (now < muteUntil || now - lastDing < 3000 || !timerEnded(a, b)) return;
+    lastDing = now;
+    ting();
+  }
+
+  // ---------- USB connection ----------
+  async function pump() {
+    if (pumping) return;
+    pumping = true;
+    while (queue.length && writer) {
+      try { await writer.write(new TextEncoder().encode(queue.shift() + "\n")); }
+      catch (e) { queue = []; setNote("Couldn’t send. Reconnect the Arduino.", true); break; }
+      await new Promise(function (r) { setTimeout(r, 80); });   // the Nano needs a short gap between commands
+    }
+    pumping = false;
+  }
+  function send(cmd) {
+    if (!writer) return;
+    if (/^(reset|timer)/.test(cmd)) muteUntil = Date.now() + 1500;   // no sound when you stop or restart a timer yourself
+    queue.push(cmd); pump();
+  }
+
+  function onReady() {
+    send("sync");
+    send("react " + (el("react").checked ? 1 : 0));
+    send(cur ? "task " + dev(cur) : "task");
+  }
+
+  function handleLine(line) {
+    line = line.replace(/\r/g, "").trim();
+    if (!line) return;
+    if (line.indexOf("Productivity Buddy ready") === 0) { clearTimeout(readyTimer); readyTimer = setTimeout(onReady, 150); return; }
+    if (line.indexOf("S|") === 0) {
+      var f = line.split("|");
+      if (f.length < 12) return;
+      var s = { focus: +f[1], brk: +f[2], running: f[3] === "1", paused: f[4] === "1", phase: +f[5],
+                secs: +f[6], total: +f[7], ninjaW: f[8] === "1", ninjaS: f[9] === "1", sessions: +f[10], cycle: +f[11] };
+      if (lastSessions === null) lastSessions = s.sessions;
+      else if (s.sessions > lastSessions) addSessions(s.sessions - lastSessions);
+      lastSessions = s.sessions;
+      checkTing(st, s);
+      setTimerUi(s);
+      setNinjaUi(s.ninjaW, s.ninjaS);
+      return;
+    }
+    if (line.indexOf("E|") === 0) { eyeStyle = parseInt(line.slice(2), 10) || 0; renderEyes(); return; }
+  }
+
+  async function readLoop() {
+    var decoder = new TextDecoder();
+    try {
+      while (true) {
+        var r = await reader.read();
+        if (r.done) break;
+        buffer += decoder.decode(r.value, { stream: true });
+        var parts = buffer.split("\n");
+        buffer = parts.pop();
+        parts.forEach(handleLine);
+      }
+    } catch (e) { /* port closed or unplugged */ }
+  }
+
+  function setConnected(on) {
+    el("dot").className = "dot" + (on ? " on" : "");
+    el("status").textContent = on ? "Connected" : "Not connected";
+    el("connect").textContent = on ? "Disconnect" : "Connect Arduino";
+    el("ninja").disabled = !on;
+    setTimerUi(st);
+  }
+
+  async function connect() {
+    try {
+      port = await navigator.serial.requestPort();
+      await port.open({ baudRate: 115200 });
+      writer = port.writable.getWriter();
+      reader = port.readable.getReader();
+      lastSessions = null;
+      setConnected(true);
+      setNote("");
+      readLoop();
+      readyTimer = setTimeout(onReady, 2500);   // the Nano restarts when we connect
+    } catch (e) {
+      port = null; writer = null; reader = null;
+      setNote("Couldn’t connect. Close the Arduino Serial Monitor and try again.", true);
+      setConnected(false);
+    }
+  }
+
+  async function disconnect() {
+    try { if (reader) { await reader.cancel(); reader.releaseLock(); } } catch (e) {}
+    try { if (writer) { writer.releaseLock(); } } catch (e) {}
+    try { if (port) await port.close(); } catch (e) {}
+    port = null; writer = null; reader = null;
+    queue = []; clearTimeout(readyTimer); st = null;
+    setConnected(false);
+  }
+
+  el("connect").onclick = function () { port ? disconnect() : connect(); };
+
+  // ---------- Timer ----------
+  function fmt(s) { var m = Math.floor(s / 60), r = s % 60; return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r; }
+  function dots(n) { var out = ""; for (var i = 0; i < 4; i++) out += i < n ? "\u25CF" : "\u25CB"; return out; }
+
+  function setTimerUi(s) {
+    st = s;
+    var on = !!port;
+    el("clock").textContent = on && s ? fmt(s.secs) : "--:--";
+    var label = "Not connected";
+    if (on && !s) label = "Connecting...";
+    else if (on) {
+      if (!s.running) label = "Ready. Pick a timer.";
+      else label = (s.paused ? "Paused" : s.phase === 0 ? "Focus time" : s.phase === 2 ? "Long break" : "Break time") + ", " + s.focus + "/" + s.brk;
+    }
+    el("phase").textContent = label;
+
+    var pct = on && s && s.running && s.total ? Math.max(0, Math.min(100, Math.round((s.total - s.secs) / s.total * 100))) : 0;
+    el("bar").style.width = pct + "%";
+    el("prog").setAttribute("aria-valuenow", pct);
+    el("cycle").textContent = on && s ? dots(s.cycle) + "  " + s.cycle + " of 4 sessions toward the long break" : "Long break after 4 sessions";
+
+    ["t50", "t25", "tC", "reset"].forEach(function (id) { el(id).disabled = !on; });
+    el("pause").disabled = !(on && s && s.running);
+    el("pause").textContent = s && s.paused ? "Resume" : "Pause";
+  }
+
+  el("t50").onclick = function () { send("timer 50"); };
+  el("t25").onclick = function () { send("timer 25"); };
+  el("pause").onclick = function () { send(st && st.paused ? "resume" : "pause"); };
+  el("reset").onclick = function () { send("reset"); };
+
+  function num(id, lo, hi) {
+    var v = Math.round(+el(id).value);
+    return v >= lo && v <= hi ? v : null;
+  }
+  el("tC").onclick = function () {
+    var f = num("cF", 1, 180), b = num("cB", 1, 60), l = num("cL", 1, 90);
+    if (f === null || b === null || l === null) { setNote("Use 1 to 180 minutes for focus, 1 to 60 for breaks, 1 to 90 for the long break.", true); return; }
+    setNote("");
+    store("pb.custom", JSON.stringify([f, b, l]));
+    send("timer " + f + " " + b + " " + l);
+  };
+  try {
+    var saved = JSON.parse(fetchStore("pb.custom") || "null");
+    if (Array.isArray(saved) && saved.length === 3) { el("cF").value = saved[0]; el("cB").value = saved[1]; el("cL").value = saved[2]; }
+  } catch (e) { /* keep defaults */ }
+
+  // ---------- Ninja eyes ----------
+  function setNinjaUi(wanted, shown) {
+    el("ninjaState").textContent = !wanted ? "Ninja Mode is off"
+      : shown ? "Ninja Mode is on"
+      : "Ninja Mode is on, but hidden now. It stays off during breaks and the last 5 minutes.";
+    el("ninja").textContent = wanted ? "Turn off Ninja Mode" : "Turn on Ninja Mode";
+  }
+
+  function drawPreview(canvas, style) {
+    var c = canvas.getContext("2d");
+    var ON = "#d8ecff", OFF = "#04070a";
+    function rr(x, y, w, h, r, col) { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); }
+    function circ(x, y, r, col) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+    function tri(a, b, d, e, f, g, col) { c.fillStyle = col; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.lineTo(f, g); c.closePath(); c.fill(); }
+    function line(a, b, d, e) { c.strokeStyle = ON; c.lineWidth = 1.2; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); }
+
+    c.fillStyle = OFF; c.fillRect(0, 0, 128, 64);
+    c.fillStyle = ON; c.fillRect(0, 5, 128, 5);
+    c.fillRect(0, 48, 128, 1);
+    c.font = "bold 8px monospace"; c.fillText("NINJA MODE", 34, 62);
+
+    [30, 78].forEach(function (x, k) {
+      var y = 24, left = k === 0;
+      if (style === 1) {
+        rr(x, y, 22, 22, 7, ON); circ(x + 11, y + 13, 5, OFF);
+        if (left) tri(x - 1, y - 1, x + 23, y - 1, x + 23, y + 9, OFF);
+        else tri(x - 1, y - 1, x + 23, y - 1, x - 1, y + 9, OFF);
+      } else if (style === 2) {
+        line(x, y + 16, x + 11, y + 4); line(x + 11, y + 4, x + 22, y + 16);
+        line(x, y + 17, x + 11, y + 5); line(x + 11, y + 5, x + 22, y + 17);
+      } else if (style === 3) {
+        circ(x + 11, y + 11, 12, ON); circ(x + 11, y + 11, 6, OFF); circ(x + 9, y + 8, 2, ON);
+      } else if (style === 4) {
+        rr(x, y, 22, 22, 7, ON); circ(x + 11, y + 14, 5, OFF);
+        c.fillStyle = OFF; c.fillRect(x - 1, y - 1, 24, 11); line(x, y + 10, x + 22, y + 10);
+      } else if (style === 5) {
+        circ(x + 6, y + 8, 6, ON); circ(x + 16, y + 8, 6, ON); tri(x, y + 11, x + 22, y + 11, x + 11, y + 23, ON);
+      } else {
+        rr(x, y, 22, 22, 7, ON); circ(x + 11, y + 11, 5, OFF);
+      }
+    });
+  }
+
+  function renderEyes() {
+    var box = el("eyes");
+    if (!box.children.length) {
+      EYES.forEach(function (name, i) {
+        var b = document.createElement("button");
+        b.className = "eye-card";
+        var cv = document.createElement("canvas"); cv.width = 128; cv.height = 64;
+        var lab = document.createElement("span"); lab.textContent = name;
+        b.appendChild(cv); b.appendChild(lab);
+        drawPreview(cv, i);
+        b.onclick = function () {
+          eyeStyle = i; renderEyes();
+          if (port) send("eyes " + i); else setNote("Connect your Arduino to use this look.", true);
+        };
+        box.appendChild(b);
+      });
+    }
+    Array.prototype.forEach.call(box.children, function (b, i) { b.setAttribute("aria-pressed", i === eyeStyle ? "true" : "false"); });
+  }
+
+  el("ninja").onclick = function () { send("ninja"); };
+
+  el("react").checked = fetchStore("pb.react") !== "0";
+  el("react").onchange = function () {
+    store("pb.react", el("react").checked ? "1" : "0");
+    send("react " + (el("react").checked ? 1 : 0));
+  };
+
+  renderEyes();
+  renderTasks();
+  renderChart();
+  setTimerUi(null);
+})();
+</script>
+</body>
+</html>
